@@ -7,7 +7,7 @@ packages:
   YandexMobileAds:
     url: https://github.com/yandexmobile/yandex-ads-sdk-ios
     # Версия закреплена точно: со свободным «from» CI на чистом раннере каждый раз берёт самую свежую (так в 1.2.0 незаметно попали 8.7.0 и AppMetrica 7.0.0). Обновлять только осознанно, с проверкой запуска на телефоне.
-    exactVersion: 8.7.1
+    exactVersion: 8.8.0
 
 targets:
   SamFinance:
