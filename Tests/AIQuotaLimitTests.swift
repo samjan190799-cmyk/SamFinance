@@ -85,7 +85,6 @@ final class AIQuotaLimitTests: XCTestCase {
     func testOtherServicesAreNotAffected() {
         let withHint = #"{"error":{"type":"rate_limit_error","message":"Please retry in 10s"}}"#
         XCTAssertTrue(String(describing: error(withHint, provider: .claude)).hasPrefix("rateLimited"))
-        XCTAssertTrue(String(describing: error(withHint, provider: .openAI)).hasPrefix("rateLimited"))
     }
 
     func testNonsenseWaitIsIgnored() {
