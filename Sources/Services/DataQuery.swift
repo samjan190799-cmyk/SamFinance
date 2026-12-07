@@ -36,6 +36,14 @@ struct DataQuery: Sendable, Equatable {
         case largest
     }
 
+    /// Отбор по отметке покупки
+    enum Purchase: String, CaseIterable, Sendable {
+        case planned
+        case impulsive
+        /// Покупки без отметки; переводы и долги покупками не считаются
+        case unrated
+    }
+
     var kind: Kind
     /// Траты или доходы; без указания — траты
     var type: TransactionType = .expense
@@ -50,6 +58,8 @@ struct DataQuery: Sendable, Equatable {
     var groupBy: GroupBy?
     var sort: Sort?
     var limit: Int?
+    /// Отметка покупки; без указания — все операции
+    var purchase: Purchase?
 }
 
 /// Ответ на запрос в виде чисел, а не текста: так его проверяют тесты
@@ -60,6 +70,7 @@ struct DataQueryResult: Sendable, Equatable {
         let title: String
         let category: String
         let cardLast4: String?
+        let purchaseKind: PurchaseKind?
     }
 
     struct Group: Sendable, Equatable {
@@ -149,7 +160,13 @@ enum DataQueryEngine {
         if let last4 = query.cardLast4 {
             guard let cardID = transaction.cardId, last4ByCard[cardID] == last4 else { return false }
         }
-        return true
+
+        switch query.purchase {
+        case .planned?: return transaction.purchaseKind == .planned
+        case .impulsive?: return transaction.purchaseKind == .impulsive
+        case .unrated?: return transaction.countsAsPurchase && transaction.purchaseKind == nil
+        case nil: return true
+        }
     }
 
     private static func clamped(_ limit: Int?, fallback: Int, maximum: Int) -> Int {
@@ -163,7 +180,8 @@ enum DataQueryEngine {
             amount: transaction.amount,
             title: transaction.title,
             category: transaction.category.displayName,
-            cardLast4: transaction.cardId.flatMap { last4ByCard[$0] }
+            cardLast4: transaction.cardId.flatMap { last4ByCard[$0] },
+            purchaseKind: transaction.purchaseKind
         )
     }
 
@@ -237,6 +255,12 @@ enum DataQueryEngine {
         if let category = query.category { parts.append("категория «\(category)»") }
         if let merchant = query.merchant { parts.append("магазин или получатель «\(merchant)»") }
         if let last4 = query.cardLast4 { parts.append("карта \(last4)") }
+        switch query.purchase {
+        case .planned?: parts.append("только продуманные покупки")
+        case .impulsive?: parts.append("только импульсивные покупки")
+        case .unrated?: parts.append("только покупки без отметки")
+        case nil: break
+        }
         return parts.joined(separator: ", ")
     }
 
@@ -279,6 +303,9 @@ enum DataQueryEngine {
                 var line = "  • \(date(item.date)) · \(sign)\(money(item.amount)) · \(item.title) · \(item.category)"
                 if let last4 = item.cardLast4 {
                     line += " · карта \(last4)"
+                }
+                if let kind = item.purchaseKind {
+                    line += " · покупка \(kind.promptName)"
                 }
                 lines.append(line)
             }

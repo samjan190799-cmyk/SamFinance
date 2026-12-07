@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Все операции по дням. Фильтр «Проверить» показывает операции, категорию которых приложение подобрало наугад:
 /// выбранная категория запоминается для магазина и в следующий раз подставляется сама.
-/// Строку можно смахнуть влево, чтобы удалить, и вправо, чтобы сменить категорию.
+/// Строку можно смахнуть влево, чтобы удалить, и вправо, чтобы сменить категорию или отметить покупку.
 struct TransactionsView: View {
     @Environment(\.dismiss) private var dismiss
     let financeService: FinanceService
@@ -106,6 +106,9 @@ struct TransactionsView: View {
                                 Label("Категория", systemImage: "tag")
                             }
                             .tint(Theme.accentStrong)
+
+                            // Полное смахивание по-прежнему открывает категории: отметки стоят после неё
+                            purchaseSwipeButtons(transaction)
                         }
                 }
             }
@@ -140,10 +143,19 @@ struct TransactionsView: View {
                             .font(.system(size: 16, weight: .medium))
                             .foregroundColor(.white)
                             .lineLimit(1)
-                        Text(needsReview ? String(localized: "\(transaction.category.displayName) · проверить") : transaction.category.displayName)
-                            .font(.system(size: 13))
-                            .foregroundColor(needsReview ? Theme.accent : Theme.textTertiary)
-                            .lineLimit(1)
+                        HStack(spacing: 6) {
+                            Text(needsReview ? String(localized: "\(transaction.category.displayName) · проверить") : transaction.category.displayName)
+                                .font(.system(size: 13))
+                                .foregroundColor(needsReview ? Theme.accent : Theme.textTertiary)
+                                .lineLimit(1)
+                            if let kind = transaction.purchaseKind {
+                                Label(kind.title, systemImage: kind.icon)
+                                    .labelStyle(.titleAndIcon)
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundColor(kind.color)
+                                    .lineLimit(1)
+                            }
+                        }
                     }
 
                     Spacer(minLength: 8)
@@ -158,6 +170,7 @@ struct TransactionsView: View {
             }
             .buttonStyle(PressableButtonStyle(scale: 0.98))
             .contextMenu {
+                purchaseMenuButtons(transaction)
                 Button(role: .destructive) {
                     delete(transaction)
                 } label: {
@@ -167,6 +180,50 @@ struct TransactionsView: View {
             MonoDivider()
         }
         .background(Theme.background)
+    }
+
+    // MARK: - Отметка покупки
+
+    @ViewBuilder
+    private func purchaseSwipeButtons(_ transaction: Transaction) -> some View {
+        if transaction.countsAsPurchase {
+            ForEach(PurchaseKind.allCases, id: \.self) { kind in
+                Button {
+                    setPurchaseKind(kind, for: transaction)
+                } label: {
+                    Label(kind.title, systemImage: kind.icon)
+                }
+                .tint(kind.swipeTint)
+            }
+        }
+    }
+
+    /// То же в меню долгого нажатия: там отметку можно и снять
+    @ViewBuilder
+    private func purchaseMenuButtons(_ transaction: Transaction) -> some View {
+        if transaction.countsAsPurchase {
+            ForEach(PurchaseKind.allCases, id: \.self) { kind in
+                Button {
+                    setPurchaseKind(kind, for: transaction)
+                } label: {
+                    Label(kind.title, systemImage: kind.icon)
+                }
+            }
+            if transaction.purchaseKind != nil {
+                Button {
+                    setPurchaseKind(nil, for: transaction)
+                } label: {
+                    Label("Снять отметку", systemImage: "xmark.circle")
+                }
+            }
+        }
+    }
+
+    private func setPurchaseKind(_ kind: PurchaseKind?, for transaction: Transaction) {
+        HapticManager.shared.impact(.light)
+        withAnimation(Motion.spring) {
+            _ = financeService.setPurchaseKind(kind, transactionID: transaction.id)
+        }
     }
 
     private func delete(_ transaction: Transaction) {
@@ -187,6 +244,11 @@ private struct CategoryPickerSheet: View {
         financeService.categories.filter { $0.type == transaction.type }
     }
 
+    /// Операция в её нынешнем виде: отметка меняется, пока лист открыт
+    private var current: Transaction {
+        financeService.transactions.first { $0.id == transaction.id } ?? transaction
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -200,6 +262,16 @@ private struct CategoryPickerSheet: View {
                             .foregroundColor(Theme.textTertiary)
                     }
                     .padding(.vertical, 16)
+
+                    if current.countsAsPurchase {
+                        VStack(alignment: .leading, spacing: 8) {
+                            MonoLabel(text: String(localized: "Покупка"))
+                            PurchaseKindPicker(selected: current.purchaseKind) { kind in
+                                financeService.setPurchaseKind(kind, transactionID: transaction.id)
+                            }
+                        }
+                        .padding(.bottom, 16)
+                    }
 
                     ForEach(categories) { category in
                         categoryRow(category)

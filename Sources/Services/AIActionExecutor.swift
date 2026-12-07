@@ -683,6 +683,34 @@ enum AIActionExecutor {
                 )
             }
 
+        case .setPurchaseKind:
+            let icon = "hand.draw"
+            switch match(action.target, in: service.transactions, id: { $0.id }, names: { [$0.title] }) {
+            case .notFound:
+                return failure(String(localized: "Отметить покупку"), String(localized: "Не нашёл операцию «\(action.target ?? "")»"), icon)
+            case .ambiguous:
+                return failure(String(localized: "Отметить покупку"), String(localized: "Подходит несколько вариантов: «\(action.target ?? "")». Уточните"), icon)
+            case .found(let transaction):
+                let value = action.value?.lowercased() ?? ""
+                let kind = PurchaseKind(rawValue: value)
+                guard kind != nil || value == "none" else {
+                    return failure(String(localized: "Отметить покупку"), String(localized: "Не указана отметка"), icon)
+                }
+                guard transaction.type == .expense else {
+                    return failure(String(localized: "Отметить покупку"), String(localized: "Отметка ставится только расходам"), icon)
+                }
+                let summary: String
+                switch kind {
+                case .planned?:
+                    summary = String(localized: "Продуманная покупка: «\(transaction.title)» на \(money(transaction.amount))")
+                case .impulsive?:
+                    summary = String(localized: "Импульсивная покупка: «\(transaction.title)» на \(money(transaction.amount))")
+                case nil:
+                    summary = String(localized: "Снять отметку с покупки «\(transaction.title)»")
+                }
+                return result(.setPurchaseKind(transaction.id, kind), summary, icon)
+            }
+
         // MARK: Подписки
         case .addSubscription:
             let icon = "repeat.circle"
@@ -960,6 +988,10 @@ enum AIActionExecutor {
             service.updateCategory(transactionID: id, category: category)
             // Выбор запоминается: следующая такая операция получит эту категорию сама
             AutomationService.shared.learnCategory(merchant: transaction.brandName ?? transaction.title, category: category)
+        case .setPurchaseKind(let id, let kind):
+            guard service.setPurchaseKind(kind, transactionID: id) else {
+                return .failed(String(localized: "Операция уже удалена"))
+            }
 
         case .addSubscription(let subscription):
             service.addSubscription(subscription)

@@ -52,6 +52,7 @@ struct DashboardView: View {
     @State private var isShowingSettingsSheet = false
     @State private var isShowingAllTransactions = false
     @State private var isShowingSavings = false
+    @State private var isShowingPurchaseReview = false
     /// Подтверждение обнуления общего баланса
     @State private var isConfirmingZeroBalance = false
 
@@ -78,6 +79,8 @@ struct DashboardView: View {
                 TopCategoriesRow(financeService: financeService, onTap: onOpenReport)
                     .padding(.top, 16)
                     .appearAnimation(order: 3)
+                // Колода «Разбор покупок». Стоит ниже графиков: кнопкам нельзя быть вплотную к рекламному баннеру
+                purchaseReviewSection
                 SavingsPreviewCard(financeService: financeService) {
                     isShowingSavings = true
                 }
@@ -102,6 +105,23 @@ struct DashboardView: View {
         }
         .sheet(isPresented: $isShowingSavings) {
             SavingsView(financeService: financeService)
+        }
+        .sheet(isPresented: $isShowingPurchaseReview) {
+            PurchaseReviewView(financeService: financeService, period: .month)
+        }
+    }
+
+    // MARK: - Разбор покупок
+    /// Покупки за 30 дней без отметки; когда оценивать нечего, блока нет
+    @ViewBuilder
+    private var purchaseReviewSection: some View {
+        let count = PurchaseDeck.pending(in: financeService.transactions, period: .month).count
+        if count > 0 {
+            PurchaseReviewEntryCard(count: count) {
+                isShowingPurchaseReview = true
+            }
+            .padding(.top, 16)
+            .appearAnimation(order: 4)
         }
     }
 

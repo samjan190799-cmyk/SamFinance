@@ -190,6 +190,18 @@ public final class FinanceService {
         }
     }
 
+    /// Ставит отметку «продуманная» или «импульсивная» у расхода, а с nil снимает её.
+    /// Возвращает false, если такой операции нет, это доход или файл сейчас нельзя перезаписать.
+    @discardableResult
+    public func setPurchaseKind(_ kind: PurchaseKind?, transactionID: UUID) -> Bool {
+        guard prepareForWrite(.transactions),
+              let index = transactions.firstIndex(where: { $0.id == transactionID }),
+              transactions[index].type == .expense else { return false }
+        transactions[index].purchaseKind = kind
+        saveData()
+        return true
+    }
+
     /// Операция с таким ключом СМС уже записана
     public func hasTransaction(externalKey: String) -> Bool {
         transactions.contains { $0.externalKey == externalKey }

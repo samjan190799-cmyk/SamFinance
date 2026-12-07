@@ -38,6 +38,8 @@ private struct CloudQuery: Decodable {
     let sort: String?
     /// Целые числа читаются как дробные: ответ с «5.0» не должен ломать весь разбор
     let limit: Double?
+    /// Отметка покупки; any значит «не задано»
+    let purchase: String?
 }
 
 private struct CloudAction: Decodable {
@@ -287,7 +289,8 @@ enum CloudFinanceAssistant {
             "card_last4": ["type": "string"] as JSON,
             "group_by": enumeration(["none"] + DataQuery.GroupBy.allCases.map(\.rawValue)),
             "sort": enumeration(DataQuery.Sort.allCases.map(\.rawValue)),
-            "limit": ["type": "integer"] as JSON
+            "limit": ["type": "integer"] as JSON,
+            "purchase": enumeration(["any"] + DataQuery.Purchase.allCases.map(\.rawValue))
         ]
         return [
             "type": "object",
@@ -372,6 +375,7 @@ enum CloudFinanceAssistant {
         • change_reminder — target и любые из name, date, repeat_rule, note. delete_reminder — target.
         • freeze_card, unfreeze_card — target (последние 4 цифры карты).
         • delete_transaction — target. set_transaction_category — target и category (из списка категорий нужного типа).
+        • set_purchase_kind — target (расход из списка операций) и value: planned — продуманная покупка, impulsive — импульсивная, none — снять отметку.
         • set_currency — value (AMD, RUB, USD или EUR).
         • set_reminder_setting — setting и value: для debts, goal_deadlines, card_expiry, daily_log значение «on» или «off»; для goal_saving — «off», «weekly» или «monthly»; для reminder_time и daily_log_time — «ЧЧ:ММ».
         • add_subscription — name (сервис: Netflix, iCloud, спортзал), amount, currency (валюта списания; если не названа — валюта отображения), date (ближайшее списание; если не названо — сегодня), repeat_rule (weekly, monthly или yearly; если не названо — monthly), interval (каждые N периодов, если не 1: 3 при monthly — раз в квартал), category (вид подписки, один из: \(SubscriptionCategory.allCases.map(\.rawValue).joined(separator: ", "))), reminder, note. Подписка — регулярная оплата сервиса; коммуналка, интернет, аренда, кредиты и долги остаются платежами и долгами (add_debt).
@@ -386,7 +390,7 @@ enum CloudFinanceAssistant {
         • sum — итог: сумма, число операций, среднее и самая крупная операция.
         • breakdown — разбивка по group_by (category, merchant, month, week, day, card): сумма и число операций по каждой группе. limit — сколько групп (0 — по умолчанию: 10, а для month, week и day все).
         • list — список операций. sort: newest (сначала новые) или largest (сначала крупные); limit — до 25 (0 — 10).
-        Условия: type — expense (траты) или income (доходы); date_from и date_to — даты ГГГГ-ММ-ДД, включительно (от текущей даты считай «этот месяц», «прошлый год», «последние 3 месяца»); category — название из списка категорий выше; merchant — часть названия магазина или получателя; card_last4 — последние 4 цифры карты. Незаданное условие: пустая строка, для group_by — none, для limit — 0. Для сравнения периодов пришли по одному sum на каждый период. После результатов можно запросить ещё, но не больше двух раз; потом отвечай. Суммы в результатах — в той же валюте отображения, что и в списках.
+        Условия: type — expense (траты) или income (доходы); date_from и date_to — даты ГГГГ-ММ-ДД, включительно (от текущей даты считай «этот месяц», «прошлый год», «последние 3 месяца»); category — название из списка категорий выше; merchant — часть названия магазина или получателя; card_last4 — последние 4 цифры карты; purchase — отметка покупки, которую пользователь ставит расходам сам: impulsive (импульсивные), planned (продуманные), unrated (без отметки). Незаданное условие: пустая строка, для group_by — none, для purchase — any, для limit — 0. Для сравнения периодов пришли по одному sum на каждый период. После результатов можно запросить ещё, но не больше двух раз; потом отвечай. Суммы в результатах — в той же валюте отображения, что и в списках.
 
         \(financeContext())
         """
@@ -444,6 +448,10 @@ enum CloudFinanceAssistant {
         for entry in byCategory.sorted(by: { $0.value > $1.value }) {
             lines.append("• \(entry.key) — \(currency.format(entry.value))")
         }
+        let purchases = PurchaseStats(transactions: monthExpenses)
+        if purchases.count > 0 {
+            lines.append("Отметки покупок за 30 дней (пользователь ставит их сам; переводы и долги не считаются): импульсивные \(currency.format(purchases.impulsiveTotal)), продуманные \(currency.format(purchases.plannedTotal)), без отметки \(currency.format(purchases.unratedTotal)).")
+        }
 
         lines.append("")
         let latest = financeService.transactions.prefix(60)
@@ -456,6 +464,9 @@ enum CloudFinanceAssistant {
                 var line = "• [t:\(AIActionExecutor.shortID(transaction.id))] \(dateFormatter.string(from: transaction.date)) · \(sign)\(currency.format(transaction.amount)) · \(transaction.title) · \(transaction.category.name)"
                 if let cardId = transaction.cardId, let card = financeService.cards.first(where: { $0.id == cardId }) {
                     line += " · карта \(card.last4)"
+                }
+                if let kind = transaction.purchaseKind {
+                    line += " · покупка \(kind.promptName)"
                 }
                 lines.append(line)
             }
@@ -595,6 +606,7 @@ enum CloudFinanceAssistant {
         query.groupBy = raw.groupBy.flatMap { DataQuery.GroupBy(rawValue: $0) }
         query.sort = raw.sort.flatMap { DataQuery.Sort(rawValue: $0) }
         query.limit = wholeNumber(raw.limit)
+        query.purchase = raw.purchase.flatMap { DataQuery.Purchase(rawValue: $0) }
         return query
     }
 

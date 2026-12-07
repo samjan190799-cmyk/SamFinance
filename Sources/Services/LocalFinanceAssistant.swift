@@ -12,6 +12,9 @@ enum LocalFinanceAssistant {
         let text = question.lowercased()
         let period = period(in: text)
 
+        if containsAny(text, Words.purchaseKinds) {
+            return purchaseAnswer(period: period, financeService: financeService)
+        }
         if containsAny(text, Words.goals) {
             return goalsAnswer(financeService)
         }
@@ -46,6 +49,12 @@ enum LocalFinanceAssistant {
     // MARK: - Слова из вопроса (корни слов: русский, английский, армянский и ещё десяток языков)
 
     private enum Words {
+        /// Импульсивные и продуманные покупки: пока на русском, английском и армянском
+        static let purchaseKinds: [String] = [
+            "импульс", "спонтанн", "обдуманн", "продуманн",
+            "impuls", "spontaneous",
+            "իմպուլս", "մտածված"
+        ]
         static let goals: [String] = [
             "копилк", "накопл", "накопил", "моя цель", "мои цели",
             "goal", "piggy", "have i saved",
@@ -276,6 +285,24 @@ enum LocalFinanceAssistant {
         }
         if days > 1 {
             answer += "\n" + String(localized: "В среднем \(format(total / days)) в день.")
+        }
+        return answer
+    }
+
+    private static func purchaseAnswer(period: TimePeriodFilter, financeService: FinanceService) -> String {
+        let stats = PurchaseStats(transactions: expenses(in: period, financeService: financeService))
+        let label = phrase(for: period)
+        guard stats.ratedCount > 0 else {
+            return String(localized: "\(label): отмеченных покупок нет. Отметить их можно на экране «Обзор» → «Разобрать покупки».")
+        }
+        var answer = String(localized: "\(label): на импульсивные покупки ушло \(format(stats.impulsiveTotal)) — операций: \(stats.impulsiveCount).")
+        answer += "\n" + String(localized: "Продуманные: \(format(stats.plannedTotal)). Без отметки: \(format(stats.unratedTotal)).")
+        let top = stats.impulsiveCategories.prefix(3)
+        if !top.isEmpty {
+            answer += "\n" + String(localized: "Больше всего:")
+            for item in top {
+                answer += "\n• \(Category.displayName(for: item.name)) — \(format(item.total))"
+            }
         }
         return answer
     }

@@ -1,6 +1,6 @@
 # Hashiv Privacy Policy
 
-Effective November 26, 2026.
+Effective December 7, 2026.
 
 ## In short
 
@@ -17,7 +17,7 @@ Hashiv is developed by an independent developer ("we"). You can ask privacy ques
 
 Everything listed here stays on your device. We have no access to it.
 
-- **Transactions:** title, amount, category, date, note.
+- **Transactions:** title, amount, category, date, note and the purchase mark (planned or impulsive) if you set it.
 - **Cards:** purpose, cardholder name, expiry date, last 4 digits, balance, bank and design. The full card number is saved only if you enter it yourself, and it lives in this device's secure iOS storage (Keychain). The app never asks for or stores the CVV code.
 - **Debts, loans and payments:** name of a person or bank or the name of a payment (utilities, internet, subscription), amount, due date, repeat, loan terms (monthly payment, rate, payments left), how much has been paid so far, your note.
 - **Savings goals:** name, target, deadline, log of deposits and withdrawals.
@@ -35,8 +35,8 @@ Data files are protected by iOS and open only while the phone is unlocked. They 
 
 - your question and the recent messages of the conversation;
 - screenshots you attach (receipts, statements, bank apps) and the text recognized on them on your phone;
-- a summary of your records: cards (purpose, last 4 digits, balance), spending and income for 30 days by category, up to 60 latest transactions (date, amount, title, category, card), debts and payments (name, amount, due date, repeat, reminder, loan terms: monthly payment, rate, payments left; notes on debts are not sent), savings goals (name, target, amount saved, deadline), your own reminders (text, date, repeat), the current date, language and currency;
-- results of calculations over your history: if a question needs a period or filter that is not in the summary (for example, "how much did I spend in September"), the app works out the answer on the phone and sends only the results: totals and number of transactions, breakdowns by category, merchant, month, week, day or card, and up to 25 transactions per query (date, amount, title, category, card).
+- a summary of your records: cards (purpose, last 4 digits, balance), spending and income for 30 days by category, totals of impulsive, planned and unmarked purchases for 30 days, up to 60 latest transactions (date, amount, title, category, card, purchase mark), debts and payments (name, amount, due date, repeat, reminder, loan terms: monthly payment, rate, payments left; notes on debts are not sent), savings goals (name, target, amount saved, deadline), your own reminders (text, date, repeat), the current date, language and currency;
+- results of calculations over your history: if a question needs a period or filter that is not in the summary (for example, "how much did I spend in September"), the app works out the answer on the phone and sends only the results: totals and number of transactions, breakdowns by category, merchant, month, week, day or card, and up to 25 transactions per query (date, amount, title, category, card, purchase mark).
 
 Not sent: full card numbers, CVV and cardholder names. Bank SMS that the app recognizes on the phone never go to the cloud.
 

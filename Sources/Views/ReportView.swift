@@ -9,6 +9,7 @@ struct ReportView: View {
     @State private var rawSelectedDate: Date? = nil
     /// Столбики вырастают из нуля при показе экрана
     @State private var isChartGrown = false
+    @State private var isShowingPurchaseReview = false
 
     private var chartPoints: [DailyAmount] {
         let days = selectedPeriod == .today ? 1 : (selectedPeriod == .week ? 7 : 30)
@@ -65,6 +66,8 @@ struct ReportView: View {
                     .padding(.top, 28)
                     .appearAnimation(order: 4)
 
+                purchaseSection
+
                 history
                     .padding(.top, 28)
                     .appearAnimation(order: 5)
@@ -74,6 +77,25 @@ struct ReportView: View {
         }
         .scrollIndicators(.hidden)
         .monoScreen()
+        .sheet(isPresented: $isShowingPurchaseReview) {
+            PurchaseReviewView(financeService: financeService, period: selectedPeriod)
+        }
+    }
+
+    // MARK: - Обдуманность покупок
+    /// Доли импульсивных, продуманных и неоценённых покупок за выбранный период
+    @ViewBuilder
+    private var purchaseSection: some View {
+        let stats = PurchaseStats(transactions: periodExpenses)
+        if stats.count > 0 {
+            PurchaseStatsCard(
+                stats: stats,
+                pendingCount: PurchaseDeck.pending(in: financeService.transactions, period: selectedPeriod).count
+            ) {
+                isShowingPurchaseReview = true
+            }
+            .padding(.top, 28)
+        }
     }
 
     // MARK: - Итоги периода

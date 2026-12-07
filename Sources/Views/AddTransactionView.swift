@@ -15,6 +15,8 @@ struct AddTransactionView: View {
     @State private var isShowingBatchImport = false
     /// Откуда списаны деньги или куда пришли; nil — балансы не трогать. Запоминается до следующей операции.
     @State private var account: BalanceAccount?
+    /// Отметка расхода: продуманная или импульсивная покупка; nil — оценить позже в «Разборе покупок»
+    @State private var purchaseKind: PurchaseKind? = nil
 
     // Результат распознавания
     @State private var recognitionMessage: String? = nil
@@ -288,6 +290,20 @@ struct AddTransactionView: View {
                 accountSelector
             }
 
+            if offersPurchaseKind {
+                row {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Покупка")
+                            .font(.system(size: 15))
+                            .foregroundColor(Theme.textSecondary)
+                        PurchaseKindPicker(selected: purchaseKind) { kind in
+                            purchaseKind = kind
+                        }
+                    }
+                    .padding(.vertical, 10)
+                }
+            }
+
             row {
                 HStack {
                     Text("Заметка")
@@ -302,6 +318,11 @@ struct AddTransactionView: View {
         }
         .padding(.top, 12)
         .padding(.bottom, 16)
+    }
+
+    /// Отметку спрашиваем только о покупках: не у доходов, переводов и долгов
+    private var offersPurchaseKind: Bool {
+        transactionType == .expense && selectedCategory.allowsPurchaseMark
     }
 
     // MARK: - Откуда и куда
@@ -477,7 +498,8 @@ struct AddTransactionView: View {
             notes: trimmedNotes.isEmpty ? nil : trimmedNotes,
             brandName: finalTitle,
             brandIcon: selectedCategory.icon,
-            brandColorHex: selectedCategory.colorHex
+            brandColorHex: selectedCategory.colorHex,
+            purchaseKind: offersPurchaseKind ? purchaseKind : nil
         )
 
         financeService.addTransaction(newTransaction, account: account)

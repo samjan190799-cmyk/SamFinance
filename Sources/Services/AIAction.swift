@@ -21,6 +21,7 @@ struct AIAction: Sendable, Equatable {
         case unfreezeCard = "unfreeze_card"
         case deleteTransaction = "delete_transaction"
         case setTransactionCategory = "set_transaction_category"
+        case setPurchaseKind = "set_purchase_kind"
         case setCurrency = "set_currency"
         case setReminderSetting = "set_reminder_setting"
         case addSubscription = "add_subscription"
@@ -72,7 +73,7 @@ struct AIAction: Sendable, Equatable {
     /// Название категории для операции
     var category: String?
     var setting: ReminderSetting?
-    /// Значение настройки или валюта: «on», «off», «weekly», «10:00», «USD»
+    /// Значение настройки, валюта или отметка покупки: «on», «off», «weekly», «10:00», «USD», «impulsive»
     var value: String?
     /// «Каждые N периодов» у платежа: 3 при repeatRule == .monthly — раз в квартал
     var interval: Int?
@@ -149,6 +150,8 @@ enum AIOperation: Equatable, Sendable {
     case setCardFrozen(UUID, Bool)
     case deleteTransaction(UUID)
     case setTransactionCategory(UUID, Category)
+    /// Отметка расхода; nil — снять
+    case setPurchaseKind(UUID, PurchaseKind?)
     case setCurrency(AppCurrency)
     case setReminderSetting(ReminderSettingChange)
     case addSubscription(AppSubscription)
